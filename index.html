@@ -25,6 +25,8 @@
        ============================================================ */
     :root {
       --ui-font: 16px;
+    /* iOS 键盘高度：由 visualViewport 实时写入，登录卡片据此上移 */
+    --kb-inset: 0px;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-right: env(safe-area-inset-right, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -98,8 +100,9 @@
       z-index: 200;
       display: grid;
       place-items: center;
-      overflow: hidden;
-      padding: calc(var(--safe-top) + 24px) 20px calc(var(--safe-bottom) + 20px);
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: calc(var(--safe-top) + 24px) 20px calc(var(--safe-bottom) + 20px + var(--kb-inset, 0px));
       background:
         radial-gradient(circle at 18% 12%, rgba(143, 177, 213, .15), transparent 32%),
         radial-gradient(circle at 82% 24%, rgba(232, 189, 114, .10), transparent 28%),
@@ -2069,6 +2072,17 @@
       text-indent: 0;
     }
 
+    /* 字号已缩到下限仍放不下时（小屏幕 + 大号界面字体会遇到），正文在纸内滚动，不会溢出纸面 */
+    .page-paper.scrolls .page-text {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .page-paper.scrolls .page-text::-webkit-scrollbar { width: 0; height: 0; }
+
     .page-sign {
       margin: 1rem 0 0;
       color: #7a4f2c;
@@ -3618,23 +3632,26 @@
         gap: .4rem;
         overflow-x: auto;
         overflow-y: hidden;
-        padding: .55rem;
+        padding: .45rem .5rem;
         border-right: 0;
         border-bottom: 1px solid rgba(232, 189, 114, .13);
       }
 
       .book-item {
-        flex: 0 0 158px;
-        min-height: 50px;
+        flex: 0 0 152px;
+        min-height: 44px;
         margin-bottom: 0;
       }
 
       .book-spine { width: 19px; height: 32px; }
 
-      .book-detail { padding: .8rem .9rem 1rem; }
+      .book-detail { padding: .6rem .75rem .7rem; }
       .book-placeholder { min-height: 180px; }
 
-      .book-stage { padding: .6rem 0 .35rem; gap: .2rem; align-items: stretch; flex: 1 1 auto; min-height: 0; }
+      .book-stage { padding: .45rem 0 .25rem; gap: .18rem; align-items: stretch; flex: 1 1 auto; min-height: 0; }
+      .reader-top { padding-bottom: .45rem; gap: .5rem; }
+      #bookTitleView { font-size: .96rem; }
+      .reader-subtitle { font-size: .58rem; margin-top: .1rem; }
       .book-detail { display: flex; flex-direction: column; }
       #bookReader { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
       .page-frame { height: 100%; }
@@ -3642,14 +3659,18 @@
       .page-paper {
         height: 100%;
         max-height: 100%;
-        min-height: 270px;
-        padding: 1.25rem 1.1rem 1.9rem;
+        min-height: 232px;
+        padding: 1.15rem 1rem 1.75rem;
       }
       .page-text { font-size: .8rem; line-height: 2; }
       .page-paper.mode-verse .page-text { font-size: .86rem; line-height: 2.15; }
       .page-sign { margin-top: .6rem; font-size: .74rem; line-height: 1.8; }
       .page-arrow { width: 24px; height: 44px; font-size: .95rem; }
       .book-flip-hint { display: none; }
+      /* 矮屏幕（小手机 + 大号界面字体）把纸再让出一点，保证底部页码不被挤出可视区 */
+      @media (max-height: 700px) {
+        .page-paper { min-height: 186px; }
+      }
 
       .food-grid { gap: .45rem; padding: .7rem .65rem .35rem; }
       .food-option { min-height: 68px; padding: .5rem .55rem; }
@@ -4683,9 +4704,11 @@
         pageMode: "letter",
         audioUrl: '',
         pages: [
-          "想写下这段文字已经很久，可惜酝酿了很多天一直没有状态。于是今天喝了点酒听着孙燕姿才终于开始动笔。时间匆匆却像温水煮青蛙，你浑然不觉它的流逝，直到某一刻你突然发现自己已经走了很远的路。不知不觉你都已经22岁，我们也已经认识了很多年。这么多年我们经历了很多事，四季流转花开花落，不知道为什么你留在我心中的印象仍是穿着那一身蓝天白云的校服，身上带着好闻的淡淡的牛奶糖的味道蹦蹦跳跳地跑来跑去。我印象里的你是自信的坚强的乐观的美好的。或许心随世异，或许人都会成长，可我觉得你内心深处都本色一点都没变，你依旧是那个热爱生活热爱身边朋友的活泼女孩。也希望你在新的一岁和以后每一个新的年头都还会是这样一个可爱的女孩。",
-          "或许以后不经常见面，或许以后也不会这样给你值得留念的生日礼物，以后的事谁说的清呢，是吧。不论如何我这次的礼物真的挺用心喔，不知道你会不会喜欢，可我真的好好准备了一个月喔，我有在无数个夜晚构思我想要的效果和适合你的内容无数个日夜对着ai发号施令，或败兴而归或满意收手。可能我对ai的调教还没那么好，所以有粗陋的地方多多海涵喔。为什么没送你实物礼物因为我觉得这些年我能送的已经送过啦，想做一个你用得到的，可以随时随地陪着你的小东西，这样或许能代替我陪你久一点吧，诶诶诶扯远了，反正不管怎样我的初衷是希望你可以天天开心啦。我知道你是一个极度外需的人，希望这个小屋可以成为你一部分心灵的归宿，可以在你不高兴的时候起到那么一点点的安慰作用，只可惜我没办法做一个可以让苹果手机能直接安装的app(太贵了还要每年维护呜呜呜，臣妾做不到哇)。",
-          "诶又扯远了，嗯很久没写小作文，文笔都退化了，好吧本来也没啥文笔嘻嘻。嗯其实我不知道等你生日来的那一天我就发一个网址给你你会不会失望呢嘿嘿，希望你会喜欢啦。然后新的一岁，我希望你可以走出奥比岛时期，好吧或许无须这么着急，只希望你可以在以后的人生里找到自己真正向往的事情并为之奋斗一生。也希望你可以永远有做自己，做那个快快乐乐好像永远蹦蹦跳跳的小女孩的机会，身边一直有好朋友和对的人陪着你，希望你永远幸福下去。希望你会在每一个春天的早晨看着窗外繁花盛开，随后起床享受恬静的一天；希望你会在每一个盛夏的午后吹着冷气吃雪糕，充满活力；希望你会在每一个秋天坐在公园静静看黄叶落下却不悲伤；希望你会在每一个冬天享受冰雪，和一群可爱的人堆雪人打雪仗笑笑闹闹。无论你是否打开这本书我都想对你说，希望你早安午安晚安。\n\n22岁生日快乐，江苡宁，欢迎来到只属于你的小木屋，玩得开心，此时此刻，和所有的以后。"
+          "想写下这段文字已经很久，可惜酝酿了很多天一直没有状态。于是今天喝了点酒听着孙燕姿才终于开始动笔。时间匆匆却像温水煮青蛙，你浑然不觉它的流逝，直到某一刻你突然发现自己已经走了很远的路。不知不觉你都已经22岁，我们也已经认识了很多年。这么多年我们经历了很多事，四季流转花开花落，不知道为什么你留在我心中的印象仍是穿着那一身蓝天白云的校服，身上带着好闻的淡淡的牛奶糖的味道蹦蹦跳跳地跑来跑去。",
+          "我印象里的你是自信的坚强的乐观的美好的。或许心随世异，或许人都会成长，可我觉得你内心深处都本色一点都没变，你依旧是那个热爱生活热爱身边朋友的活泼女孩。也希望你在新的一岁和以后每一个新的年头都还会是这样一个可爱的女孩。或许以后不经常见面，或许以后也不会这样给你值得留念的生日礼物，以后的事谁说的清呢，是吧。不论如何我这次的礼物真的挺用心喔，不知道你会不会喜欢，可我真的好好准备了一个月喔，我有在无数个夜晚构思我想要的效果和适合你的内容无数个日夜对着ai发号施令，",
+          "或败兴而归或满意收手。可能我对ai的调教还没那么好，所以有粗陋的地方多多海涵喔。为什么没送你实物礼物因为我觉得这些年我能送的已经送过啦，想做一个你用得到的，可以随时随地陪着你的小东西，这样或许能代替我陪你久一点吧，诶诶诶扯远了，反正不管怎样我的初衷是希望你可以天天开心啦。我知道你是一个极度外需的人，希望这个小屋可以成为你一部分心灵的归宿，可以在你不高兴的时候起到那么一点点的安慰作用，",
+          "只可惜我没办法做一个可以让苹果手机能直接安装的app(太贵了还要每年维护呜呜呜，臣妾做不到哇)。诶又扯远了，嗯很久没写小作文，文笔都退化了，好吧本来也没啥文笔嘻嘻。嗯其实我不知道等你生日来的那一天我就发一个网址给你你会不会失望呢嘿嘿，希望你会喜欢啦。然后新的一岁，我希望你可以走出奥比岛时期，好吧或许无须这么着急，只希望你可以在以后的人生里找到自己真正向往的事情并为之奋斗一生。",
+          "也希望你可以永远有做自己，做那个快快乐乐好像永远蹦蹦跳跳的小女孩的机会，身边一直有好朋友和对的人陪着你，希望你永远幸福下去。希望你会在每一个春天的早晨看着窗外繁花盛开，随后起床享受恬静的一天；希望你会在每一个盛夏的午后吹着冷气吃雪糕，充满活力；希望你会在每一个秋天坐在公园静静看黄叶落下却不悲伤；希望你会在每一个冬天享受冰雪，和一群可爱的人堆雪人打雪仗笑笑闹闹。无论你是否打开这本书我都想对你说，希望你早安午安晚安。\n\n22岁生日快乐，江苡宁，欢迎来到只属于你的小木屋，玩得开心，此时此刻，和所有的以后。"
         ]
       },
       {
@@ -6985,8 +7008,21 @@
       if (navigator.vibrate) navigator.vibrate(35);
     }
 
+    let loginInFlight = false;
+    let loginAutoTimer = null;
+
+    // 把登录页彻底藏掉（#loginScreen 是 display:grid，hidden 属性会被它盖掉，所以直接改 display）
+    function forceHideLoginScreen() {
+      if (!dom.loginScreen) return;
+      dom.loginScreen.classList.add('leaving');
+      dom.loginScreen.hidden = true;
+      dom.loginScreen.style.display = 'none';
+      dom.loginScreen.style.pointerEvents = 'none';
+    }
+
     async function handleLogin(event) {
       event.preventDefault();
+      if (loginInFlight || appEntered) return;
       const value = normalizePasscode(dom.passwordInput.value);
       if (!/^\d{4}$/.test(value)) {
         setLoginError('请输入四位数字密码。');
@@ -7000,9 +7036,13 @@
         return;
       }
 
+      loginInFlight = true;
+      const btnLabel = dom.loginBtn.querySelector('span');
       setLoginError('');
       dom.loginBtn.disabled = true;
-      dom.loginBtn.querySelector('span').textContent = '正在开门…';
+      if (btnLabel) btnLabel.textContent = '正在开门…';
+      // 手机上先把键盘收起来，避免挡住小屋画面
+      if (dom.passwordInput.blur) dom.passwordInput.blur();
 
       try {
         // 某些 iOS 隐私模式 / 被其他标签页锁住的 IndexedDB 可能一直不回调；
@@ -7018,45 +7058,61 @@
         saveNow();
       } catch (error) {
         console.error('[星露小屋] 进入小屋失败：', error);
-        setLoginError('进入小屋失败，请刷新页面再试一次。');
+        setLoginError('开门时出了点小问题，已尝试直接进入，刷新一下即可。');
+      } finally {
+        loginInFlight = false;
         dom.loginBtn.disabled = false;
-        dom.loginBtn.querySelector('span').textContent = '推门进屋';
+        if (btnLabel) btnLabel.textContent = '推门进屋';
+        // 兜底：无论中间哪一步抛错，都要真的进到小屋里去
+        if (!appEntered) {
+          try { enterCabin(); } catch (error) { console.error('[星露小屋] 强制进入失败：', error); }
+        }
+        if (appEntered) setTimeout(forceHideLoginScreen, 1200);
       }
     }
 
     function enterCabin() {
       if (appEntered) return;
       appEntered = true;
-      dayNumber = computeDayNumber();
-      updateDayLabel();
-      applyFontSize(appState.fontSize);
-      syncStateToUi();
-      startClock();
-      dom.appShell.classList.add('app-live');
+      // 每一步都单独兜底：某一步出错也只丢那一小块，不会把人卡在门外
+      const guard = (label, fn) => {
+        try { fn(); } catch (error) { console.error('[星露小屋] ' + label + ' 失败：', error); }
+      };
+      guard('日期', () => { dayNumber = computeDayNumber(); updateDayLabel(); });
+      guard('字号', () => applyFontSize(appState.fontSize));
+      guard('同步界面', () => syncStateToUi());
+      guard('时钟', startClock);
+      guard('界面状态', () => { dom.appShell.classList.add('app-live'); });
       viewState.mode = '2d';
       appState.viewMode = '2d';
-      dom.appShell.classList.remove('view-3d', 'view-3d-first');
-      updateViewUi();
+      guard('视图', () => {
+        dom.appShell.classList.remove('view-3d', 'view-3d-first');
+        updateViewUi();
+      });
       dom.loginScreen.classList.add('leaving');
       document.body.classList.add('in-cabin');
 
       // 等待布局稳定后测量 HUD 高度并初始化画布。
       requestAnimationFrame(() => {
-        resizeScene();
-        initCharacterPosition();
-        resizeScene();
+        guard('场景尺寸', resizeScene);
+        guard('人物位置', initCharacterPosition);
+        guard('场景尺寸', resizeScene);
       });
 
+      // 开门后把登录页藏掉；1.1 秒再兜一次，绝不停在门外
+      setTimeout(forceHideLoginScreen, 700);
+      setTimeout(forceHideLoginScreen, 1100);
+
       setTimeout(() => {
-        dom.loginScreen.hidden = true;
-        if (!dom.wardrobeModal.classList.contains('open')) {
+        guard('欢迎提示', () => {
+          if (dom.wardrobeModal.classList.contains('open')) return;
           const festival = currentFestival();
           if (festival) {
             showToast(`祝${appState.characterId}${festival.name}快乐！${festival.motto}`, festival.emoji);
           } else {
             showToast('欢迎回家，今天也辛苦了。', '☕');
           }
-        }
+        });
       }, 680);
 
       // 操作提示在第一次点击或数秒后淡出，避免长期遮住角色脚边。
@@ -7911,10 +7967,12 @@
         sign.textContent = parts.sign;
       }
       if (number) number.textContent = String(pageIndex + 1);
-      fitPageText(pageEl, book);
+      // 极端情况（小屏幕 + 20px 界面字体）字号缩到底仍然放不下，就让正文在纸内滚动，而不是溢出纸面
+      pageEl.classList.toggle('scrolls', fitPageText(pageEl, book));
     }
 
-    // 纸张大小固定，按正文长短自动收一点字号：满页的书正好塞满，一页一段的书保持宽松。
+    // 纸张大小固定，字号跟着正文长短走：字多了收一点，字少了放大一点，
+    // 这样大屏小屏都是「一张纸刚好写满」，不会溢出也不会剩半张白纸。
     function fitPageText(pageEl, book) {
       const text = pageEl.querySelector('.page-text');
       if (!text || !pageEl.clientHeight) return;
@@ -7926,18 +7984,47 @@
 
       const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const base = rootSize * (book.pageMode === 'letter' ? 0.9 : 0.95);
-      const min = rootSize * 0.58;
-      let size = base;
-      text.style.fontSize = `${size.toFixed(2)}px`;
+      // 9px 的硬下限：即使界面字体调到 20px、手机又很小，也不会把字挤出纸外
+      const min = Math.max(8.6, Math.min(rootSize * 0.5, 11.2));
+      // 满页的书允许放大填满；一页一段的书保持疏朗，不放大
+      const max = book.pageMode === 'letter' ? Math.max(base, rootSize * 1.16) : base;
 
-      for (let guard = 0; guard < 60; guard += 1) {
+      const usedHeight = () => {
         const headingH = heading && !heading.hidden ? heading.offsetHeight + 9 : 0;
         const signH = sign && !sign.hidden ? sign.offsetHeight + 18 : 0;
-        if (text.scrollHeight + headingH + signH <= inner - 2) break;
-        if (size <= min) break;
-        size -= 0.25;
-        text.style.fontSize = `${size.toFixed(2)}px`;
+        return text.scrollHeight + headingH + signH;
+      };
+      const apply = (size) => { text.style.fontSize = `${size.toFixed(2)}px`; };
+
+      let size = base;
+      apply(size);
+
+      if (usedHeight() > inner - 2) {
+        for (let guard = 0; guard < 90 && size > min; guard += 1) {
+          size = Math.max(min, size - 0.25);
+          apply(size);
+          if (usedHeight() <= inner - 2) break;
+        }
+      } else {
+        for (let guard = 0; guard < 90 && size < max; guard += 1) {
+          const next = Math.min(max, size + 0.25);
+          apply(next);
+          if (usedHeight() > inner - 2) {
+            apply(size);
+            break;
+          }
+          size = next;
+        }
       }
+      return usedHeight() > inner - 2;
+    }
+
+    // 旋转屏幕 / 改字号后重新排版当前这一页，避免沿用旧尺寸把字挤出去
+    function refitCurrentBookPage() {
+      if (!dom.bookPagePaper || !dom.bookModal || !dom.bookModal.classList.contains('open')) return;
+      const book = bookList.find((item) => item.id === currentBookId);
+      if (!book) return;
+      fillPaper(dom.bookPagePaper, book, currentBookPage);
     }
 
     function setBookPage(book, pageIndex) {
@@ -8294,6 +8381,13 @@
       const normalized = normalizePasscode(dom.passwordInput.value);
       if (dom.passwordInput.value !== normalized) dom.passwordInput.value = normalized;
       setLoginError('');
+      // 手机键盘会挡住「推门进屋」按钮：四位输满就自动开门
+      if (normalized.length === 4) {
+        clearTimeout(loginAutoTimer);
+        loginAutoTimer = setTimeout(() => {
+          if (!dom.loginBtn.disabled) dom.loginBtn.click();
+        }, 180);
+      }
     });
     dom.passwordInput.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
@@ -8477,11 +8571,29 @@
 
     window.addEventListener('resize', () => {
       clearTimeout(window._cabinResizeTimer);
-      window._cabinResizeTimer = setTimeout(() => resizeScene(), 100);
+      window._cabinResizeTimer = setTimeout(() => {
+        resizeScene();
+        refitCurrentBookPage();
+      }, 100);
     });
     window.addEventListener('orientationchange', () => {
-      setTimeout(() => resizeScene(), 240);
+      setTimeout(() => {
+        resizeScene();
+        refitCurrentBookPage();
+      }, 240);
     });
+
+    // iOS 键盘弹出时 window.innerHeight 不变，只能用 visualViewport 把登录卡片顶上去
+    function syncKeyboardInset() {
+      const vv = window.visualViewport;
+      const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+      document.documentElement.style.setProperty('--kb-inset', kb + 'px');
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncKeyboardInset);
+      window.visualViewport.addEventListener('scroll', syncKeyboardInset);
+      syncKeyboardInset();
+    }
 
     window.addEventListener('pageshow', () => {
       if (appEntered) resizeScene();
@@ -14839,10 +14951,10 @@
     }
 
     // 插画里的烟花是静态的，这里撒一层闪烁的小星点，让画面活起来
-    function drawFireworkTwinkles(g, w, h, t) {
+    function drawFireworkTwinkles(g, w, h, t, portrait) {
       for (let i = 0; i < 26; i += 1) {
         const sx = ((i * 61 + 17) % 97) / 97 * w;
-        const sy = ((i * 43 + 11) % 83) / 83 * (h * 0.62);
+        const sy = ((i * 43 + 11) % 83) / 83 * (h * (portrait ? 0.52 : 0.62));
         const phase = (t / 900 + i * 0.7) % 1;
         if (phase > 0.55) continue;
         const a = Math.sin((phase / 0.55) * Math.PI);
@@ -14874,8 +14986,47 @@
       { x: 0.50, y: 0.26, color: '#7ff0ff', type: 'crackle', rate: 0.98, phase: 0.50 }
     ];
 
-    function drawFireworkBursts(g, w, h, t) {
-      for (const spec of FIREWORK_SPECS) {
+    // 竖屏专用：细密放射线，远远看就是一朵炸开的花火
+    function drawStarBurst(g, bx, by, R, color, type, frac, t, fade) {
+      if (R <= 2 || fade <= 0.02) return;
+      const willow = type === 'willow';
+      const palm = type === 'palm';
+      const crackle = type === 'crackle';
+      const rays = palm ? 12 : (crackle ? 22 : 26);
+      const len = R * (palm ? 1.35 : 1.1) * (0.35 + frac * 0.8);
+      const step = 2;
+
+      for (let i = 0; i < rays; i += 1) {
+        const baseA = (i / rays) * Math.PI * 2 + (palm ? 0.2 : 0);
+        const jitter = ((i * 37) % 11) / 11 - 0.5;
+        const a = baseA + jitter * 0.06;
+        const rayLen = len * (0.72 + ((i * 53) % 13) / 13 * 0.42);
+        for (let d = 2; d < rayLen; d += step) {
+          const k = d / rayLen;
+          const gravity = willow ? d * d * 0.0042 : 0;
+          const wob = crackle ? Math.sin(t / 90 + i) * 0.6 : 0;
+          const px = bx + Math.cos(a) * d + wob;
+          const py = by + Math.sin(a) * d + gravity;
+          const alpha = Math.min(1, fade) * (1 - k * 0.85) * 0.9;
+          if (alpha <= 0.04) continue;
+          paint(g, Math.round(px), Math.round(py), 1, 1, hexA(color, alpha));
+          if (k < 0.3) paint(g, Math.round(px) + 1, Math.round(py), 1, 1, hexA(color, alpha * 0.5));
+        }
+        // 末端的大颗粒，让边缘更亮
+        const ex = bx + Math.cos(a) * rayLen;
+        const ey = by + Math.sin(a) * rayLen + (willow ? rayLen * rayLen * 0.0042 : 0);
+        paint(g, Math.round(ex), Math.round(ey), 2, 2, hexA(color, 0.85 * fade));
+      }
+
+      // 核心亮点
+      paint(g, Math.round(bx - 1), Math.round(by - 1), 3, 3, hexA(color, 0.9 * fade));
+      paint(g, Math.round(bx), Math.round(by), 1, 1, '#fffaf0');
+    }
+
+    function drawFireworkBursts(g, w, h, t, portrait) {
+      const specs = portrait ? FIREWORK_SPECS_PORTRAIT : FIREWORK_SPECS;
+      const sizeScale = portrait ? 2.0 : 1;
+      for (const spec of specs) {
         const cyc = ((t / 1000) * spec.rate + spec.phase) % 1;
         const bx = spec.x * w;
         const by = spec.y * h;
@@ -14892,16 +15043,22 @@
 
         const frac = fireworkFrac(cyc);
         if (frac <= 0.005) continue;
-        const baseR = w * (spec.big ? 0.088 : (0.042 + 0.016 * ((Math.round(spec.x * 1000) % 40) / 40)));
+        const baseR = w * (spec.big ? 0.088 : (0.042 + 0.016 * ((Math.round(spec.x * 1000) % 40) / 40))) * sizeScale;
         const R = baseR * (0.55 + frac * 1.55);
         const fade = frac < 0.7 ? 1 : (1 - (frac - 0.7) / 0.3);
-        drawBurst(g, bx, by, R, spec.color, spec.type, frac, fade, t);
+        if (portrait) {
+          drawBurst(g, bx, by, R * 1.15, spec.color, spec.type, frac, fade, t, 0.08);
+          drawStarBurst(g, bx, by, R, spec.color, spec.type, frac, t, fade);
+        } else {
+          drawBurst(g, bx, by, R, spec.color, spec.type, frac, fade, t, 0.8);
+        }
       }
     }
-    function drawBurst(g, bx, by, R, color, type, frac, fade, t) {
+    function drawBurst(g, bx, by, R, color, type, frac, fade, t, glowAlpha) {
       if (fade <= 0.02 || R <= 1) return;
+      const ga = typeof glowAlpha === 'number' ? glowAlpha : 0.8;
       const glow = g.createRadialGradient(bx, by, 1, bx, by, R * 1.6);
-      glow.addColorStop(0, hexA(color, 0.8));
+      glow.addColorStop(0, hexA(color, ga));
       glow.addColorStop(0.55, hexA(color, 0.26));
       glow.addColorStop(1, hexA(color, 0));
       g.fillStyle = glow;
@@ -14990,24 +15147,214 @@
       paint(g, Math.round(cx - 1), Math.round(cy - 1), 2, 2, '#ffffff');
     }
 
+    /* --------------------------------------------------------------------------
+       竖屏版花火大会世界
+       横屏是一张插画铺满；竖屏直接裁插画会把角色裁成两半，
+       所以竖屏改用像素画重新构图：夜空 + 远山 + 水面 + 岸边 + 灯笼串。
+       尺寸全部按画布宽高算，任何竖屏尺寸都自适应。
+       -------------------------------------------------------------------------- */
+    function fireworkLerpColor(a, b, k) {
+      const na = parseInt(a.slice(1), 16);
+      const nb = parseInt(b.slice(1), 16);
+      const mix = (x, y) => Math.round(x * (1 - k) + y * k);
+      return `rgb(${mix((na >> 16) & 255, (nb >> 16) & 255)},${mix((na >> 8) & 255, (nb >> 8) & 255)},${mix(na & 255, nb & 255)})`;
+    }
+
+    function fireworkPixelDisc(g, cx, cy, r, color) {
+      for (let dy = -r; dy <= r; dy += 1) {
+        const dx = Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
+        paint(g, Math.round(cx - dx), Math.round(cy + dy), dx * 2 + 1, 1, color);
+      }
+    }
+
+    // 竖屏烟花位置：铺满整个天空，重心偏上（人在门口仰头看）
+    const FIREWORK_SPECS_PORTRAIT = [
+      { x: 0.50, y: 0.10, color: '#ffd27a', type: 'chrysanthemum', rate: 0.50, phase: 0.20, big: true },
+      { x: 0.18, y: 0.17, color: '#ff4d6d', type: 'peony', rate: 0.88, phase: 0.00 },
+      { x: 0.34, y: 0.28, color: '#ffd166', type: 'crackle', rate: 1.05, phase: 0.16 },
+      { x: 0.66, y: 0.20, color: '#6fd8ff', type: 'willow', rate: 0.80, phase: 0.30 },
+      { x: 0.80, y: 0.31, color: '#8ee17a', type: 'palm', rate: 0.98, phase: 0.44 },
+      { x: 0.44, y: 0.37, color: '#c79bff', type: 'chrysanthemum', rate: 0.94, phase: 0.56 },
+      { x: 0.12, y: 0.34, color: '#ff9f45', type: 'peony', rate: 1.04, phase: 0.68 },
+      { x: 0.60, y: 0.44, color: '#fff6f0', type: 'willow', rate: 0.86, phase: 0.80 },
+      { x: 0.88, y: 0.14, color: '#ff5a7e', type: 'palm', rate: 1.00, phase: 0.90 },
+      { x: 0.50, y: 0.24, color: '#7ff0ff', type: 'crackle', rate: 0.96, phase: 0.50 }
+    ];
+
+    function drawFireworkPortraitWorld(g, w, h, t) {
+      const horizon = Math.round(h * 0.56);
+      const shoreY = Math.round(h * 0.78);
+
+      // 1) 夜空
+      const sky = g.createLinearGradient(0, 0, 0, horizon);
+      sky.addColorStop(0, '#04060f');
+      sky.addColorStop(0.52, '#0a122c');
+      sky.addColorStop(0.86, '#181b3a');
+      sky.addColorStop(1, '#2a2144');
+      g.fillStyle = sky;
+      g.fillRect(0, 0, w, horizon);
+
+      // 2) 星星（会闪）
+      for (let i = 0; i < 74; i += 1) {
+        const sx = Math.round((((i * 73 + 29) % 101) / 101) * w);
+        const sy = Math.round((((i * 37 + 13) % 97) / 97) * horizon * 0.92);
+        const tw = 0.3 + 0.7 * Math.abs(Math.sin(t / 1300 + i * 1.7));
+        paint(g, sx, sy, 1, 1, 'rgba(226,232,255,' + (0.5 * tw).toFixed(2) + ')');
+        if (i % 7 === 0) paint(g, sx + 1, sy, 1, 1, 'rgba(176,198,255,' + (0.2 * tw).toFixed(2) + ')');
+      }
+
+      // 3) 月亮 + 光晕
+      const mx = Math.round(w * 0.80);
+      const my = Math.round(horizon * 0.22);
+      const mr = Math.max(5, Math.round(w * 0.042));
+      const halo = g.createRadialGradient(mx, my, 1, mx, my, mr * 3.4);
+      halo.addColorStop(0, 'rgba(255,244,214,.24)');
+      halo.addColorStop(0.45, 'rgba(255,232,186,.08)');
+      halo.addColorStop(1, 'rgba(255,232,186,0)');
+      g.fillStyle = halo;
+      g.fillRect(mx - mr * 3.4, my - mr * 3.4, mr * 6.8, mr * 6.8);
+      fireworkPixelDisc(g, mx, my, mr, '#f7edcb');
+      fireworkPixelDisc(g, mx - Math.round(mr * 0.32), my - Math.round(mr * 0.32), Math.max(2, mr - 2), '#fffdf0');
+
+      // 4) 地平线暖光
+      const glowBand = g.createLinearGradient(0, horizon - h * 0.09, 0, horizon);
+      glowBand.addColorStop(0, 'rgba(255,170,120,0)');
+      glowBand.addColorStop(1, 'rgba(255,170,120,.13)');
+      g.fillStyle = glowBand;
+      g.fillRect(0, horizon - h * 0.09, w, h * 0.09);
+
+      // 5) 远山：柔和的低矮剪影
+      for (let x = 0; x < w; x += 1) {
+        const k = x / w;
+        const rise = 0.022 + 0.015 * Math.sin(k * 6.2 + 1.2) + 0.009 * Math.sin(k * 13.0 + 2.4);
+        const top = Math.round(horizon - h * rise);
+        paint(g, x, top, 1, horizon - top + 2, '#0e1226');
+        paint(g, x, top, 1, 1, '#1b2140');
+      }
+
+      // 6) 山脚下的小屋（墙 + 屋顶 + 暖窗）
+      const houses = [0.09, 0.23, 0.38, 0.55, 0.70, 0.88];
+      houses.forEach((fx, i) => {
+        const hw = Math.max(5, Math.round(w * 0.042));
+        const hh = Math.max(3, Math.round(h * 0.011));
+        const hx = Math.round(w * fx);
+        const top = horizon - hh - 1;
+        paint(g, hx - Math.round(hw / 2), top + 1, hw, hh, '#07090f');
+        for (let k = 0; k < Math.ceil(hw / 2); k += 1) {
+          paint(g, hx - Math.round(hw / 2) + k, top + 1 - Math.min(1, Math.ceil(k / 2)), 1, 1, '#0a0c15');
+          paint(g, hx + Math.round(hw / 2) - 1 - k, top + 1 - Math.min(1, Math.ceil(k / 2)), 1, 1, '#0a0c15');
+        }
+        paint(g, hx - Math.round(hw / 2) - 1, top + 1, hw + 2, 1, '#0b0d18');
+        if ((i * 4 + 1) % 3 !== 0) paint(g, hx + 1, top + 2, 1, 1, 'rgba(255,196,110,.9)');
+      });
+
+      // 7) 水面
+      const water = g.createLinearGradient(0, horizon, 0, shoreY);
+      water.addColorStop(0, '#0a1022');
+      water.addColorStop(1, '#04050b');
+      g.fillStyle = water;
+      g.fillRect(0, horizon, w, shoreY - horizon);
+
+      // 8) 水面上一点一点的光斑倒影（横向短杠，像水波）
+      for (let i = 0; i < 14; i += 1) {
+        const fx = (((i * 37 + 9) % 89) / 89);
+        const rx = Math.round(fx * w);
+        const tw = Math.abs(Math.sin(t / 900 + i * 1.7));
+        const span = shoreY - horizon - 4;
+        const y0 = horizon + 2 + Math.round(((i * 17) % 5) / 5 * Math.max(0, span - 10));
+        const len = Math.round(h * (0.012 + 0.02 * (((i * 13) % 7) / 7)));
+        for (let y = 0; y < len; y += 2) {
+          const a = 0.10 + 0.22 * tw * (1 - y / Math.max(1, len));
+          const wide = y % 4 === 0 ? 3 : 1;
+          paint(g, rx + ((y / 2) % 2 ? 1 : 0), y0 + y, wide, 1, 'rgba(255,196,140,' + a.toFixed(2) + ')');
+        }
+      }
+
+      // 9) 岸边 + 木栏杆（站在门口往外看的第一人称感）
+      paint(g, 0, shoreY, w, h - shoreY, '#08070a');
+      paint(g, 0, shoreY, w, 1, '#121019');
+
+      const railTop = Math.round(h * 0.845);
+      const railH = Math.max(2, Math.round(h * 0.010));
+      const rail2 = Math.round(h * 0.94);
+      paint(g, 0, railTop, w, railH, '#150f11');
+      paint(g, 0, railTop, w, 1, '#3b2a21');
+      paint(g, 0, railTop + railH - 1, w, 1, '#0a0708');
+      paint(g, 0, rail2, w, railH, '#120c0e');
+      paint(g, 0, rail2, w, 1, '#2c1f18');
+
+      const posts = Math.max(3, Math.round(w / 42));
+      const postTop = railTop - Math.round(h * 0.018);
+      const postBottom = rail2 + railH;
+      for (let i = 0; i <= posts; i += 1) {
+        const px = Math.round((i / posts) * (w - 5)) + 2;
+        paint(g, px - 1, postTop, 3, postBottom - postTop, '#0d090a');
+        paint(g, px, postTop, 1, postBottom - postTop, '#241a15');
+      }
+
+      // 10) 头顶的灯笼串
+      const lampY = Math.round(h * 0.055);
+      const sag = Math.round(h * 0.016);
+      for (let x = 0; x < w; x += 1) {
+        const y = Math.round(lampY + Math.sin((x / w) * Math.PI) * sag);
+        paint(g, x, y, 1, 1, 'rgba(104,84,66,.55)');
+      }
+      [0.12, 0.36, 0.62, 0.88].forEach((fx) => {
+        const lx = Math.round(w * fx);
+        const ly = Math.round(lampY + Math.sin(fx * Math.PI) * sag);
+        const lw2 = Math.max(4, Math.round(w * 0.030));
+        const lh2 = Math.max(6, Math.round(h * 0.016));
+        const glow = g.createRadialGradient(lx, ly + Math.round(lh2 / 2), 1, lx, ly + Math.round(lh2 / 2), lw2 * 2.2);
+        glow.addColorStop(0, 'rgba(255,178,96,.30)');
+        glow.addColorStop(1, 'rgba(255,178,96,0)');
+        g.fillStyle = glow;
+        g.fillRect(lx - lw2 * 2.2, ly - lw2 * 1.6, lw2 * 4.4, lh2 + lw2 * 3.4);
+        paint(g, lx - 1, ly, 1, 2, '#33251c');
+        paint(g, lx - Math.round(lw2 / 2), ly + 1, lw2, lh2, '#7d4230');
+        paint(g, lx - Math.round(lw2 / 2) + 1, ly + 2, Math.max(1, lw2 - 2), Math.max(2, lh2 - 2), '#efb973');
+        paint(g, lx - Math.round(lw2 / 2) + 1, ly + 2, Math.max(1, lw2 - 2), 1, '#ffe4b0');
+        paint(g, lx - 1, ly + lh2, 1, 1, '#7d4230');
+      });
+    }
     function drawFireworkScene(now) {
       const t = now - fireworkState.activeAt;
 
-      // 1) 插画背景铺满屏幕
-      drawFireworkBackground();
-
-      // 2) 低分辨率图层上画动态烟花 + 闪烁星点，再放大叠加（像素风）
       const lw = Math.max(1, Math.round(view.artW));
       const lh = Math.max(1, Math.round(view.artH));
       if (fireworkLayer.width !== lw || fireworkLayer.height !== lh) {
         fireworkLayer.width = lw;
         fireworkLayer.height = lh;
       }
+      const portrait = lh > lw * 1.15;
       const g = fireworkLayerCtx;
       g.clearRect(0, 0, lw, lh);
       g.imageSmoothingEnabled = false;
-      drawFireworkBursts(g, lw, lh, t);
-      drawFireworkTwinkles(g, lw, lh, t);
+
+      if (portrait) {
+        // 竖屏：整幅像素画都画在这块低分辨率图层上，再放大铺满，风格统一
+        drawFireworkPortraitWorld(g, lw, lh, t);
+      } else {
+        // 横屏：插画铺满屏幕，烟花叠在上面
+        drawFireworkBackground();
+      }
+
+      drawFireworkBursts(g, lw, lh, t, portrait);
+      drawFireworkTwinkles(g, lw, lh, t, portrait);
+
+      // 竖屏：把天空倒映到水面上，烟花和水面一起亮，更有花火大会的现场感
+      if (portrait) {
+        const horizon = Math.round(lh * 0.56);
+        const shoreY = Math.round(lh * 0.78);
+        g.save();
+        g.beginPath();
+        g.rect(0, horizon, lw, shoreY - horizon);
+        g.clip();
+        g.globalAlpha = 0.17;
+        g.translate(0, horizon * 1.62);
+        g.scale(1, -0.62);
+        g.drawImage(fireworkLayer, 0, 0, lw, horizon, 0, 0, lw, horizon);
+        g.restore();
+      }
 
       screenCtx.imageSmoothingEnabled = false;
       screenCtx.drawImage(fireworkLayer, 0, 0, dom.sceneCanvas.width, dom.sceneCanvas.height);
@@ -16225,25 +16572,36 @@
       updatePetIdBubblePosition();
     }
 
+    let sceneLoopErrors = 0;
     function sceneLoop(now) {
-      const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
-      lastFrameTime = now;
-      syncJoystickVisibility();
-      if (appEntered && layout) {
-        if (fireworkState.active) {
-          // 花火大会第一人称：人物不行动，只不断渲染屋外烟花
-          renderScene(now);
-        } else {
-          if (is3DView()) {
-            update3DMovement(dt, now);
-            update3DPrompt();
-          } else {
-            updateCharacter(dt, now);
-            updatePet(dt, now);
-          }
-          renderScene(now);
+      try {
+        const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+        syncJoystickVisibility();
+        if (appEntered && !layout) {
+          // 万一进场时尺寸测量失败，这里补一次，避免一直黑屏
+          try { resizeScene(); } catch (_) {}
         }
+        if (appEntered && layout) {
+          if (fireworkState.active) {
+            // 花火大会第一人称：人物不行动，只不断渲染屋外烟花
+            renderScene(now);
+          } else {
+            if (is3DView()) {
+              update3DMovement(dt, now);
+              update3DPrompt();
+            } else {
+              updateCharacter(dt, now);
+              updatePet(dt, now);
+            }
+            renderScene(now);
+          }
+        }
+      } catch (error) {
+        sceneLoopErrors += 1;
+        if (sceneLoopErrors <= 5) console.error('[星露小屋] 场景渲染出错：', error);
       }
+      // 无论这一帧有没有出错，都要排下一帧，否则画面会永久冻住
       requestAnimationFrame(sceneLoop);
     }
 
