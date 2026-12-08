@@ -3926,6 +3926,31 @@
     }
     /* 摇杆出现时，把首屏提示抬高，避免压住摇杆 */
     #joystick.show + #sceneHint { bottom: calc(var(--safe-bottom) + 146px); }
+    /* 横屏手机（矮窗口）：摇杆收小、提示与吐司避让，别挡住床和角色 */
+    @media (orientation: landscape) and (max-height: 620px) {
+      #joystick {
+        width: 84px;
+        height: 84px;
+        left: calc(12px + var(--safe-left));
+        bottom: calc(12px + var(--safe-bottom));
+        opacity: .74;
+      }
+      #joystick .stick-knob {
+        width: 40px;
+        height: 40px;
+        margin: -20px 0 0 -20px;
+      }
+      #sceneHint {
+        bottom: calc(var(--safe-bottom) + 12px);
+        font-size: .56rem;
+        padding: .22rem .6rem;
+      }
+      #joystick.show + #sceneHint { bottom: calc(var(--safe-bottom) + 104px); }
+      #toast {
+        bottom: calc(var(--safe-bottom) + 58px);
+        max-width: min(62vw, 420px);
+      }
+    }
   </style>
 </head>
 <body>
@@ -3967,7 +3992,7 @@
         </div>
       </form>
     </main>
-    <div class="login-footer">Stardew Cabin · Local-first · No server</div>
+    <div class="login-footer">Stardew Cabin · Local-first · No server · <span id="buildTag">v2.1</span></div>
   </div>
 
   <!-- ============================================================
@@ -5656,6 +5681,7 @@
        ============================================================================ */
     let appState = normalizeState(null);
     let appEntered = false;
+    let appEnteredAt = 0;
     let dayNumber = 1;
     let saveTimer = null;
     let clockTimer = null;
@@ -7012,6 +7038,40 @@
     let loginAutoTimer = null;
 
     // 把登录页彻底藏掉（#loginScreen 是 display:grid，hidden 属性会被它盖掉，所以直接改 display）
+    // 进门阶段如果脚本报错，直接把错误显示在屏幕上（截图给我就能定位），进屋后只在控制台记录
+    let errorBannerTimer = null;
+    function reportClientError(message) {
+      try {
+        console.error('[星露小屋]', message);
+        if (appEntered && appEnteredAt && Date.now() - appEnteredAt > 6000) return;
+        let bar = document.getElementById('clientErrorBar');
+        if (!bar) {
+          bar = document.createElement('div');
+          bar.id = 'clientErrorBar';
+          bar.style.cssText = [
+            'position:fixed', 'left:10px', 'right:10px', 'bottom:calc(env(safe-area-inset-bottom, 0px) + 12px)',
+            'z-index:9999', 'padding:10px 12px', 'border-radius:10px',
+            'background:rgba(120,24,24,.94)', 'color:#ffe8e0', 'font-size:12px', 'line-height:1.5',
+            'font-family:ui-monospace,SFMono-Regular,Menlo,monospace', 'word-break:break-word',
+            'box-shadow:0 8px 24px rgba(0,0,0,.45)', 'pointer-events:none'
+          ].join(';');
+          document.body.appendChild(bar);
+        }
+        bar.textContent = '小屋卡住了？错误信息：' + message;
+        clearTimeout(errorBannerTimer);
+        errorBannerTimer = setTimeout(() => { if (bar) bar.remove(); }, 15000);
+      } catch (_) { /* ignore */ }
+    }
+    window.addEventListener('error', (event) => {
+      const where = event && event.lineno ? ' @' + event.lineno + ':' + (event.colno || 0) : '';
+      reportClientError((event && event.message ? event.message : '脚本错误') + where);
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      const reason = event && event.reason;
+      const text = reason && reason.message ? reason.message : String(reason || 'Promise 未处理错误');
+      reportClientError(text);
+    });
+
     function forceHideLoginScreen() {
       if (!dom.loginScreen) return;
       dom.loginScreen.classList.add('leaving');
@@ -7047,7 +7107,7 @@
       try {
         // 某些 iOS 隐私模式 / 被其他标签页锁住的 IndexedDB 可能一直不回调；
         // 最多等 1.8 秒就让玩家先进屋，存档稍后再补。
-        const bootDeadline = new Promise((resolve) => setTimeout(resolve, 1800));
+        const bootDeadline = new Promise((resolve) => setTimeout(resolve, 900));
         await Promise.race([Promise.all([bootPromise, closetPromise]), bootDeadline]);
       } catch (_) { /* bootPromise 内部已经兜底 */ }
 
@@ -7074,15 +7134,16 @@
     function enterCabin() {
       if (appEntered) return;
       appEntered = true;
+      appEnteredAt = Date.now();
       // 每一步都单独兜底：某一步出错也只丢那一小块，不会把人卡在门外
       const guard = (label, fn) => {
         try { fn(); } catch (error) { console.error('[星露小屋] ' + label + ' 失败：', error); }
       };
-      guard('日期', () => { dayNumber = computeDayNumber(); updateDayLabel(); });
-      guard('字号', () => applyFontSize(appState.fontSize));
-      guard('同步界面', () => syncStateToUi());
-      guard('时钟', startClock);
+      // 第一步只做「把房子画出来」：不读存档、不同步数据、不碰音频，
+      // 这样即使存档或音频出了怪问题，小屋也已经出现在屏幕上。
       guard('界面状态', () => { dom.appShell.classList.add('app-live'); });
+      document.body.classList.add('in-cabin');
+      guard('字号', () => applyFontSize(appState.fontSize));
       viewState.mode = '2d';
       appState.viewMode = '2d';
       guard('视图', () => {
@@ -7090,20 +7151,19 @@
         updateViewUi();
       });
       dom.loginScreen.classList.add('leaving');
-      document.body.classList.add('in-cabin');
 
-      // 等待布局稳定后测量 HUD 高度并初始化画布。
       requestAnimationFrame(() => {
         guard('场景尺寸', resizeScene);
         guard('人物位置', initCharacterPosition);
         guard('场景尺寸', resizeScene);
       });
 
-      // 开门后把登录页藏掉；1.1 秒再兜一次，绝不停在门外
-      setTimeout(forceHideLoginScreen, 700);
-      setTimeout(forceHideLoginScreen, 1100);
-
+      // 第二步放到下一拍：数据、时钟、欢迎提示。任何一步失败都只影响它自己。
       setTimeout(() => {
+        guard('日期', () => { dayNumber = computeDayNumber(); updateDayLabel(); });
+        guard('同步界面', () => syncStateToUi());
+        guard('时钟', startClock);
+        guard('场景尺寸', resizeScene);
         guard('欢迎提示', () => {
           if (dom.wardrobeModal.classList.contains('open')) return;
           const festival = currentFestival();
@@ -7113,14 +7173,19 @@
             showToast('欢迎回家，今天也辛苦了。', '☕');
           }
         });
-      }, 680);
+      }, 60);
+
+      // 开门后把登录页藏掉；1.1 秒再兜一次，绝不停在门外
+      setTimeout(forceHideLoginScreen, 700);
+      setTimeout(forceHideLoginScreen, 1100);
 
       // 操作提示在第一次点击或数秒后淡出，避免长期遮住角色脚边。
       setTimeout(() => dom.sceneHint.classList.add('hide'), 8500);
 
       setTimeout(() => {
         dom.loginBtn.disabled = false;
-        dom.loginBtn.querySelector('span').textContent = '推门进屋';
+        const span = dom.loginBtn.querySelector('span');
+        if (span) span.textContent = '推门进屋';
       }, 900);
     }
 
@@ -7608,120 +7673,156 @@
         };
       }
 
-      function createUrlPlayer(track, output, ctx) {
+      // —— 外部音频播放器 ——
+      // 直接播 <audio>，不接 Web Audio 的 MediaElementSource：
+      // iOS 上 MediaElementSource 在来电 / 切后台 / 锁屏后经常会掉音或整段静音，
+      // 而原生 <audio> 由系统接管，稳定性好得多，循环也更顺。
+      function createUrlPlayer(track) {
         const audio = new Audio();
         audio.loop = true;
-        // 只先取元数据：本地音频也有几 MB，没必要一开播就整首下载。
-        audio.preload = 'metadata';
-        // 远程音频若允许 CORS，经过 MediaElementSource 后可正常做音量淡入淡出。
-        audio.crossOrigin = 'anonymous';
+        audio.preload = 'auto';
+        audio.playsInline = true;
+        audio.setAttribute('playsinline', '');
+        audio.setAttribute('webkit-playsinline', '');
         audio.src = track.audioUrl;
 
-        // 循环点在歌曲中间，用一秒的淡出 + 淡回代替硬切，循环接缝不会爆音。
-        const loopFade = ctx.createGain();
-        loopFade.gain.value = 1;
-        const source = ctx.createMediaElementSource(audio);
-        source.connect(loopFade);
-        loopFade.connect(output);
+        let stopped = false;
+        let baseVolume = 0.9;
+        let rampTimer = null;
+        let resumeGuardAt = 0;
 
-        const fadeSeconds = 0.9;
-        let fading = false;
-        function restoreLoopGain() {
-          fading = false;
-          const now = ctx.currentTime;
-          try {
-            loopFade.gain.cancelScheduledValues(now);
-            loopFade.gain.setValueAtTime(0.0001, now);
-            loopFade.gain.linearRampToValueAtTime(1, now + 1.2);
-          } catch (_) { /* ignore */ }
+        function stopRamp() {
+          if (rampTimer) { clearInterval(rampTimer); rampTimer = null; }
         }
-        function onTimeUpdate() {
-          const duration = audio.duration;
-          if (!isFinite(duration) || duration < 4) return;
-          const rest = duration - audio.currentTime;
-          if (!fading && rest <= fadeSeconds) {
-            fading = true;
-            const now = ctx.currentTime;
+
+        function rampTo(target, seconds) {
+          stopRamp();
+          const from = audio.volume;
+          const start = Date.now();
+          const dur = Math.max(60, seconds * 1000);
+          rampTimer = setInterval(() => {
+            if (stopped) { stopRamp(); return; }
+            const k = Math.min(1, (Date.now() - start) / dur);
+            audio.volume = Math.max(0, Math.min(1, from + (target - from) * k));
+            if (k >= 1) stopRamp();
+          }, 60);
+        }
+
+        // 被系统中断（来电、切前后台、通知抢占）后自动续播，
+        // 避免「播几秒突然没声、过几秒又冒出来」这种断裂。
+        function onPause() {
+          if (stopped || !bgmEnabled || document.hidden) return;
+          const now = Date.now();
+          if (now - resumeGuardAt < 1500) return;
+          resumeGuardAt = now;
+          setTimeout(() => {
+            if (stopped || !bgmEnabled || document.hidden || !audio.paused) return;
             try {
-              loopFade.gain.cancelScheduledValues(now);
-              loopFade.gain.setValueAtTime(Math.max(0.0001, loopFade.gain.value || 1), now);
-              loopFade.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.25, rest));
+              const p = audio.play();
+              if (p && typeof p.catch === 'function') p.catch(() => {});
             } catch (_) { /* ignore */ }
-          } else if (fading && audio.currentTime < 1) {
-            restoreLoopGain();
-          }
+          }, 260);
         }
-        audio.addEventListener('timeupdate', onTimeUpdate);
+        audio.addEventListener('pause', onPause);
 
         return {
           kind: 'url',
-          start() {
+          element: audio,
+          start(level) {
+            baseVolume = Math.max(0, Math.min(1, Number(level) || 0.9));
+            audio.volume = 0;
             const playPromise = audio.play();
-            if (playPromise && typeof playPromise.catch === 'function') {
-              return playPromise.catch((error) => {
-                try { source.disconnect(); } catch (_) { /* ignore */ }
-                throw error;
-              });
-            }
-            return Promise.resolve();
+            const started = playPromise && typeof playPromise.then === 'function' ? playPromise : Promise.resolve();
+            return started.then(() => {
+              rampTo(baseVolume, 1.3);
+              return true;
+            });
+          },
+          fadeOut(seconds) {
+            rampTo(0, seconds);
+          },
+          setBaseVolume(value) {
+            baseVolume = Math.max(0, Math.min(1, value));
+            if (!rampTimer) audio.volume = baseVolume;
           },
           dispose() {
-            audio.removeEventListener('timeupdate', onTimeUpdate);
+            stopped = true;
+            stopRamp();
+            try { audio.removeEventListener('pause', onPause); } catch (_) { /* ignore */ }
             try {
               audio.pause();
               audio.removeAttribute('src');
               audio.load();
             } catch (_) { /* ignore */ }
-            try { source.disconnect(); } catch (_) { /* ignore */ }
-            try { loopFade.disconnect(); } catch (_) { /* ignore */ }
           }
         };
       }
 
-      function fadeOutPlayer(player, ctx, seconds) {
-        if (!player) return;
-        const now = ctx.currentTime;
-        try {
-          player.gain.gain.cancelScheduledValues(now);
-          player.gain.gain.setValueAtTime(Math.max(0.0001, player.gain.gain.value), now);
-          player.gain.gain.linearRampToValueAtTime(0.0001, now + seconds);
-        } catch (_) { /* ignore */ }
-        setTimeout(() => {
-          try { player.player.dispose(); } catch (_) { /* ignore */ }
-          try { player.gain.disconnect(); } catch (_) { /* ignore */ }
-        }, seconds * 1000 + 100);
+      // 换曲/停止时把上一个播放器淡出并回收（两种播放器都走这里）
+      function retirePlayer(entry, seconds) {
+        if (!entry) return;
+        const player = entry.player;
+        const gain = entry.gain;
+        const fade = Math.max(0.15, seconds || 2);
+        if (player && typeof player.fadeOut === 'function') {
+          try { player.fadeOut(fade); } catch (_) { /* ignore */ }
+          setTimeout(() => { try { player.dispose(); } catch (_) { /* ignore */ } }, fade * 1000 + 160);
+          return;
+        }
+        if (gain && audioContext) {
+          const ctx = audioContext;
+          const now = ctx.currentTime;
+          try {
+            gain.gain.cancelScheduledValues(now);
+            gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+            gain.gain.linearRampToValueAtTime(0.0001, now + fade);
+          } catch (_) { /* ignore */ }
+          setTimeout(() => {
+            try { player && player.dispose(); } catch (_) { /* ignore */ }
+            try { gain.disconnect(); } catch (_) { /* ignore */ }
+          }, fade * 1000 + 160);
+        } else {
+          try { player && player.dispose(); } catch (_) { /* ignore */ }
+        }
       }
 
       async function play(track) {
-        const ctx = await ensureContext();
-        if (currentPlayer && currentPlayer.track.id === track.id) {
-          return true;
+        if (currentPlayer && currentPlayer.track.id === track.id) return true;
+
+        const level = 0.92 * clamp(track.volumeScale || 1, 0.2, 2);
+        let player = null;
+        let gain = null;
+        let ctx = null;
+
+        if (track.audioUrl) {
+          player = createUrlPlayer(track);
+        } else {
+          ctx = await ensureContext();
+          gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+          gain.connect(masterGain);
+          player = createSynthPlayer(track, gain, ctx);
         }
 
-        const now = ctx.currentTime;
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.connect(masterGain);
-
-        let player = null;
         try {
-          player = track.audioUrl
-            ? createUrlPlayer(track, gain, ctx)
-            : createSynthPlayer(track, gain, ctx);
-          await player.start();
+          await player.start(level);
         } catch (error) {
           // 音频文件缺失 / 格式不支持时退回内置合成编曲，避免点了没声音。
           const canFallback = player && player.kind === 'url' && track.music;
           try { player && player.dispose(); } catch (_) { /* ignore */ }
           player = null;
           if (!canFallback) {
-            try { gain.disconnect(); } catch (_) { /* ignore */ }
+            if (gain) { try { gain.disconnect(); } catch (_) { /* ignore */ } }
             throw error;
           }
           console.warn('[星露小屋] 音频文件不可用，改用内置编曲：', error);
+          ctx = await ensureContext();
+          gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+          gain.connect(masterGain);
           player = createSynthPlayer(Object.assign({}, track, { audioUrl: '' }), gain, ctx);
           try {
-            await player.start();
+            await player.start(level);
           } catch (fallbackError) {
             try { gain.disconnect(); } catch (_) { /* ignore */ }
             try { player && player.dispose(); } catch (_) { /* ignore */ }
@@ -7729,14 +7830,18 @@
           }
         }
 
+        if (gain && ctx) {
+          const now = ctx.currentTime;
+          try {
+            gain.gain.cancelScheduledValues(now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(level, now + 2);
+          } catch (_) { /* ignore */ }
+        }
+
         const old = currentPlayer;
-        currentPlayer = { track, gain, player };
-        gain.gain.cancelScheduledValues(now);
-        gain.gain.setValueAtTime(0.0001, now);
-        // volumeScale 用来把不同来源的歌曲拉到同一听感音量（内置编曲默认 1）。
-        const level = 0.92 * clamp(track.volumeScale || 1, 0.2, 2);
-        gain.gain.linearRampToValueAtTime(level, now + 2);
-        if (old) fadeOutPlayer(old, ctx, 2);
+        currentPlayer = { track, player, gain };
+        if (old) retirePlayer(old, 2);
         return true;
       }
 
@@ -7744,21 +7849,21 @@
         if (!currentPlayer) return;
         const old = currentPlayer;
         currentPlayer = null;
-        if (!audioContext) {
-          try { old.player.dispose(); } catch (_) { /* ignore */ }
-          return;
-        }
         if (immediate) {
           try { old.player.dispose(); } catch (_) { /* ignore */ }
-          try { old.gain.disconnect(); } catch (_) { /* ignore */ }
-        } else {
-          fadeOutPlayer(old, audioContext, 2);
+          if (old.gain) { try { old.gain.disconnect(); } catch (_) { /* ignore */ } }
+          return;
         }
+        // 暂停也走 2 秒淡出，直接掐断会很突兀
+        retirePlayer(old, 2);
       }
 
       function setVolume(value) {
-        if (!masterGain || !audioContext) return;
-        masterGain.gain.setTargetAtTime(clamp(value, 0, 1), audioContext.currentTime, 0.05);
+        const v = clamp(value, 0, 1);
+        if (currentPlayer && currentPlayer.player && currentPlayer.player.kind === 'url') {
+          try { currentPlayer.player.setBaseVolume(v); } catch (_) { /* ignore */ }
+        }
+        if (masterGain && audioContext) masterGain.gain.setTargetAtTime(v, audioContext.currentTime, 0.05);
       }
 
       function contextState() {
@@ -8576,12 +8681,28 @@
         refitCurrentBookPage();
       }, 100);
     });
-    window.addEventListener('orientationchange', () => {
-      setTimeout(() => {
-        resizeScene();
-        refitCurrentBookPage();
-      }, 240);
-    });
+    // 旋转后 iOS 的 innerWidth/innerHeight 会晚几拍才更新，
+    // 这里连着重排几次，保证横竖屏切换一定收敛，不会留下拉伸的画面。
+    let rotationTimer = null;
+    function relayoutAfterRotation() {
+      clearTimeout(rotationTimer);
+      const delays = [80, 200, 380, 620, 980, 1500];
+      delays.forEach((ms) => {
+        rotationTimer = setTimeout(() => {
+          try {
+            syncKeyboardInset();
+            resizeScene();
+            refitCurrentBookPage();
+          } catch (error) {
+            console.error('[星露小屋] 旋转后重排失败：', error);
+          }
+        }, ms);
+      });
+    }
+    window.addEventListener('orientationchange', relayoutAfterRotation);
+    if (window.screen && screen.orientation && screen.orientation.addEventListener) {
+      screen.orientation.addEventListener('change', relayoutAfterRotation);
+    }
 
     // iOS 键盘弹出时 window.innerHeight 不变，只能用 visualViewport 把登录卡片顶上去
     function syncKeyboardInset() {
